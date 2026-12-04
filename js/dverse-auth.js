@@ -1,5 +1,5 @@
 (() => {
-    const PORTAL_ORIGIN = (window.DVERSE_PORTAL_ORIGIN || 'https://dverse.fun').replace(/\/$/, '');
+    const PORTAL_ORIGIN = (window.DVERSE_PORTAL_ORIGIN || 'https://d-verse.in').replace(/\/$/, '');
     const AUTH_BRIDGE_URL = `${PORTAL_ORIGIN}/auth-bridge.html`;
     const authRedirectUrl = () => `${window.location.origin}/`;
     const config = window.getSupabaseConfig ? window.getSupabaseConfig() : {};
