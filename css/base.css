@@ -1,22 +1,99 @@
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
-html, body { margin: 0; min-height: 100%; }
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
+  scroll-padding-block-start: var(--header-h);
+}
+html, body {
+  margin: 0;
+  min-height: 100dvh;
+  overflow-x: clip;
+}
 body {
   background: var(--paper);
   color: var(--ink);
-  font: 16px/1.5 var(--font);
-  -webkit-font-smoothing: antialiased;
+  font-family: var(--font);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+::selection {
+  background: var(--lime);
+  color: var(--ink);
 }
 h1, h2, h3, h4, p { margin: 0; }
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+  text-wrap: balance;
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+p { text-wrap: pretty; }
 button, input, select, textarea { font: inherit; color: inherit; }
-button { cursor: pointer; background: none; border: 0; padding: 0; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+input, select, textarea { font-size: 1rem; }
+button {
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
 a { color: inherit; }
 img, svg { max-width: 100%; }
 .hidden { display: none !important; }
 [hidden] { display: none !important; }
-:focus-visible { outline: 3px solid var(--purple-deep); outline-offset: 2px; }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.skip-link {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 200;
+  padding: 10px 16px;
+  border: var(--edge);
+  border-radius: var(--radius-s);
+  background: var(--lime);
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: var(--lift-s);
+  transform: translateY(-200%);
+}
+.skip-link:focus-visible {
+  transform: translateY(0);
+}
+
+/* Tabular numbers utility for scores, timers, ranks, and PINs */
+.tnum { font-variant-numeric: tabular-nums; }
 
 /* Compatibility helpers: the live room module renders with utility class names. */
-.fixed { position: fixed; } .absolute { position: absolute; } .relative { position: relative; }
-.flex { display: flex; } .grid { display: grid; } .inline-flex { display: inline-flex; }
+.fixed { position: fixed; }
+.absolute { position: absolute; }
+.relative { position: relative; }
+.flex { display: flex; }
+.grid { display: grid; }
+.inline-flex { display: inline-flex; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

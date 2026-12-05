@@ -5,7 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#f6f3ec">
   <title>D'Quest by Dhairya Shah</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23c1ee81'/%3E%3Ctext x='32' y='44' font-size='36' font-weight='900' text-anchor='middle' fill='%23282d26'%3ED%3C/text%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23c1ee81'/%3E%3Ctext x='32' y='44' font-size='36' font-weight='900' text-anchor='middle' fill='%23252a23'%3ED%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=IBM+Plex+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/components.css">
@@ -18,10 +21,11 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.3/dist/umd/supabase.js"></script>
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
   <div class="app">
     <header class="topbar">
       <a class="brand" href="./" aria-label="D'Quest home">
-        <span class="brand-mark">D</span>
+        <span class="brand-mark" aria-hidden="true">D</span>
         <span class="brand-name">D'Quest</span><span class="beta-badge">Beta</span>
       </a>
       <div id="dverse-account" class="account">
@@ -30,24 +34,28 @@
       </div>
     </header>
 
-    <main class="page">
+    <main id="main-content" class="page" tabindex="-1">
       <section class="hero" aria-labelledby="hero-title">
         <h1 id="hero-title" class="hero-title">Quiz <mark>anything</mark>, instantly.</h1>
         <p class="hero-sub">Search the quiz bank or let D'Ai write a fresh one from live sources. Play solo, or host a live room for friends.</p>
-        <form id="search-form" class="search" role="search" autocomplete="off">
-          <i data-lucide="search"></i>
-          <input id="main-search" type="text" inputmode="search" enterkeyhint="search" aria-label="Search for a quiz topic or enter a 6 digit room PIN" placeholder="Try &quot;10 questions about Space&quot;">
-          <button id="search-btn" class="btn btn-lime" type="submit" aria-label="Search or generate a quiz">Go</button>
-        </form>
-        <div class="quick">
-          <button type="button" class="chip" data-prompt="10 questions about space"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" style="display:inline-block;vertical-align:-3px"><path d="M12 3c5 2 7 7 7 7l-7 7-7-7s2-5 7-7zM8 16l-3 4M16 16l3 4M10 20h4"/></svg> Space</button>
-          <button type="button" class="chip" data-prompt="Grade 10 biology: human nervous system"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" style="display:inline-block;vertical-align:-3px"><path d="M7 3c0 7 10 11 10 18M17 3c0 7-10 11-10 18M8 5h8M9 9h6M9 15h6M8 19h8"/></svg> Biology</button>
-          <button type="button" class="chip" data-prompt="5 challenging questions about world geography"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" style="display:inline-block;vertical-align:-3px"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM2 12h20M12 2c-5 5-5 15 0 20M12 2c5 5 5 15 0 20"/></svg> Geography</button>
-          <button type="button" class="chip" data-prompt="History of ancient Rome"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" style="display:inline-block;vertical-align:-3px"><path d="M6 4h12v16H6zM9 8h6M9 12h6M9 16h4"/></svg> History</button>
+        <div class="search-wrap">
+          <form id="search-form" class="search" role="search" autocomplete="off" novalidate>
+            <label for="main-search" class="sr-only">Search for a quiz topic or enter a 6-digit room PIN</label>
+            <i data-lucide="search" aria-hidden="true"></i>
+            <input id="main-search" type="text" inputmode="search" enterkeyhint="search" aria-describedby="search-error" placeholder="Try &quot;10 questions about Space&quot;">
+            <button id="search-btn" class="btn btn-lime" type="submit">Find quiz</button>
+          </form>
+          <p id="search-error" class="field-error" role="alert" hidden></p>
+        </div>
+        <div class="quick" aria-label="Suggested topics">
+          <button type="button" class="chip" data-prompt="10 questions about space"><i data-lucide="rocket" aria-hidden="true"></i><span>Space</span></button>
+          <button type="button" class="chip" data-prompt="Grade 10 biology: human nervous system"><i data-lucide="dna" aria-hidden="true"></i><span>Biology</span></button>
+          <button type="button" class="chip" data-prompt="5 challenging questions about world geography"><i data-lucide="globe" aria-hidden="true"></i><span>Geography</span></button>
+          <button type="button" class="chip" data-prompt="History of ancient Rome"><i data-lucide="landmark" aria-hidden="true"></i><span>History</span></button>
         </div>
         <div class="actions">
-          <button id="join-live-btn" type="button" class="btn btn-purple"><i data-lucide="users"></i><span>Join live quiz</span></button>
-          <button id="create-quiz-btn" type="button" class="btn"><i data-lucide="pencil-ruler"></i><span>Make your own quiz</span></button>
+          <button id="join-live-btn" type="button" class="btn btn-purple"><i data-lucide="users" aria-hidden="true"></i><span>Join live quiz</span></button>
+          <button id="create-quiz-btn" type="button" class="btn"><i data-lucide="pencil-ruler" aria-hidden="true"></i><span>Create a quiz</span></button>
         </div>
       </section>
 
@@ -56,7 +64,7 @@
       <section id="results" hidden>
         <div class="results-bar">
           <h2 id="results-title" class="results-title"></h2>
-          <button id="back-to-library" type="button" class="btn btn-sm"><i data-lucide="arrow-left"></i><span>All quizzes</span></button>
+          <button id="back-to-library" type="button" class="btn btn-sm"><i data-lucide="arrow-left" aria-hidden="true"></i><span>Back to library</span></button>
         </div>
         <div id="results-grid" class="grid-cards"></div>
       </section>
@@ -64,16 +72,16 @@
       <section id="library">
         <div id="hub-shelves"></div>
         <div class="section-head">
-          <div><h2>Browse the library</h2><p id="library-count">Pick one and play, preview it, or host it live.</p></div>
+          <div><h2>Browse the library</h2><p id="library-count">Pick a quiz to play solo, preview, or host live.</p></div>
         </div>
         <div class="filters">
           <div id="diff-filter" class="seg" role="group" aria-label="Difficulty">
-            <button type="button" class="seg-btn is-on" data-diff="">All levels</button>
-            <button type="button" class="seg-btn" data-diff="Easy">Easy</button>
-            <button type="button" class="seg-btn" data-diff="Medium">Medium</button>
-            <button type="button" class="seg-btn" data-diff="Hard">Hard</button>
+            <button type="button" class="seg-btn is-on" data-diff="" aria-pressed="true">All levels</button>
+            <button type="button" class="seg-btn" data-diff="Easy" aria-pressed="false">Easy</button>
+            <button type="button" class="seg-btn" data-diff="Medium" aria-pressed="false">Medium</button>
+            <button type="button" class="seg-btn" data-diff="Hard" aria-pressed="false">Hard</button>
           </div>
-          <div id="topic-filter" class="topic-row" aria-label="Topics"></div>
+          <div id="topic-filter" class="topic-row" role="group" aria-label="Topics"></div>
         </div>
         <div id="library-grid" class="grid-cards"></div>
       </section>
@@ -85,5 +93,6 @@
   <script src="js/lib/sfx.js"></script>
   <script src="js/live.js"></script>
   <script type="module" src="js/main.js"></script>
-<script src="/haptics.js" defer></script></body>
+  <script src="/haptics.js" defer></script>
+</body>
 </html>
