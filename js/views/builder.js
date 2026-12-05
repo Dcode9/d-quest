@@ -5,25 +5,33 @@ import { publishQuiz, extendQuizAI, editQuizAI } from '../lib/generate.js';
 const blankQuestion = () => ({ question: '', options: ['', '', '', ''], correctIndex: 0 });
 const blankQuiz = () => ({
   title: 'My Quiz',
-  metadata: { topic: 'Custom', difficulty: 'Medium', grade: 'All Grades', emoji: '✍️' },
+  metadata: { topic: 'Custom', difficulty: 'Medium', grade: 'All Grades', emoji: '' },
   questions: [blankQuestion()]
 });
 
 let uid = 0;
 
 function questionBlock(q, index) {
-  const group = `correct-${++uid}`;
-  const options = [0, 1, 2, 3].map((i) => `
-    <label class="builder-opt">
-      <input type="radio" name="${group}" value="${i}" ${Number(q.correctIndex) === i ? 'checked' : ''} aria-label="Mark option ${i + 1} correct">
-      <input class="input builder-option" value="${esc(q.options?.[i] || '')}" placeholder="Option ${String.fromCharCode(65 + i)}">
-    </label>`).join('');
+  const blockId = ++uid;
+  const group = `correct-${blockId}`;
+  const options = [0, 1, 2, 3].map((i) => {
+    const letter = String.fromCharCode(65 + i);
+    const optId = `q-${blockId}-opt-${i}`;
+    return `
+      <div class="builder-opt">
+        <input type="radio" name="${group}" value="${i}" ${Number(q.correctIndex) === i ? 'checked' : ''} aria-label="Mark option ${letter} as correct">
+        <label for="${optId}" class="sr-only">Option ${letter}</label>
+        <input id="${optId}" class="input builder-option" value="${esc(q.options?.[i] || '')}" placeholder="Option ${letter}">
+      </div>`;
+  }).join('');
+  const qInputId = `q-${blockId}-text`;
   return el(`
     <div class="builder-q">
-      <div class="builder-q-head"><b>QUESTION ${index}</b>
-        <button type="button" class="btn btn-sm btn-icon" data-remove aria-label="Remove question">${icon('trash-2')}</button>
+      <div class="builder-q-head"><b>Question ${index}</b>
+        <button type="button" class="btn btn-sm btn-icon" data-remove aria-label="Remove question ${index}">${icon('trash-2')}</button>
       </div>
-      <input class="input builder-question" value="${esc(q.question || '')}" placeholder="Question text">
+      <label for="${qInputId}" class="sr-only">Question ${index} text</label>
+      <input id="${qInputId}" class="input builder-question" value="${esc(q.question || '')}" placeholder="Write the question prompt">
       ${options}
     </div>`);
 }
@@ -32,44 +40,44 @@ function questionBlock(q, index) {
 export function openBuilder(quiz = null, opts = {}) {
   const source = JSON.parse(JSON.stringify(quiz || blankQuiz()));
   const meta = source.metadata || {};
-  const heading = opts.focusAI ? 'Extend or edit with AI' : opts.mode === 'edit-ai' ? 'Edit AI quiz' : opts.mode === 'edit' ? 'Edit quiz' : 'Make your own quiz';
+  const heading = opts.focusAI ? 'Extend or edit with AI' : opts.mode === 'edit-ai' ? 'Edit AI quiz' : opts.mode === 'edit' ? 'Edit quiz' : 'Create a quiz';
 
   const { root, close } = openModal(`
     <div class="modal-panel">
       <div class="modal-head">
-        <div><h2>${heading}</h2><p>Build it by hand or fix an AI draft. Keep it on this device or publish it.</p></div>
-        <button type="button" class="btn btn-sm btn-icon" data-close aria-label="Close">${icon('x')}</button>
+        <div><h2>${heading}</h2><p>Build by hand or refine an AI draft. Save to this device or publish to the library.</p></div>
+        <button type="button" class="btn btn-sm btn-icon" data-close aria-label="Close quiz editor">${icon('x')}</button>
       </div>
       <div class="modal-body">
         <div class="builder-grid">
-          <label class="field wide"><span>Quiz title</span><input id="b-title" class="input" value="${esc(source.title || '')}"></label>
-          <label class="field"><span>Topic</span><input id="b-topic" class="input" value="${esc(meta.topic || 'Custom')}"></label>
-          <label class="field"><span>Grade</span><input id="b-grade" class="input" value="${esc(String(meta.grade || 'All Grades'))}"></label>
-          <label class="field"><span>Difficulty</span>
+          <div class="field wide"><label for="b-title">Quiz title</label><input id="b-title" class="input" value="${esc(source.title || '')}" placeholder="e.g. Solar System Fundamentals"></div>
+          <div class="field"><label for="b-topic">Topic</label><input id="b-topic" class="input" value="${esc(meta.topic || 'Custom')}" placeholder="e.g. Science"></div>
+          <div class="field"><label for="b-grade">Grade</label><input id="b-grade" class="input" value="${esc(String(meta.grade || 'All Grades'))}" placeholder="e.g. Grade 10"></div>
+          <div class="field wide"><label for="b-diff">Difficulty</label>
             <select id="b-diff" class="select">${['Easy', 'Medium', 'Hard'].map((d) => `<option ${String(meta.difficulty || 'Medium') === d ? 'selected' : ''}>${d}</option>`).join('')}</select>
-          </label>
-          <label class="field"><span>Emoji</span><input id="b-emoji" class="input" value="${esc(meta.emoji || '✍️')}" maxlength="4"></label>
+          </div>
         </div>
         <section class="ai-panel" id="ai-panel" aria-label="AI helper">
           <div class="ai-head"><b>${icon('sparkles')}<span>AI helper</span></b><button type="button" id="ai-undo" class="btn btn-sm" hidden>Undo AI change</button></div>
           <div class="ai-row">
-            <input id="ai-instr" class="input" maxlength="800" placeholder="What should AI change? e.g. make it harder">
-            <button type="button" id="ai-edit" class="btn btn-purple">${icon('wand-2')}<span>Edit with AI</span></button>
+            <label for="ai-instr" class="sr-only">Instruction for AI</label>
+            <input id="ai-instr" class="input" maxlength="800" placeholder="e.g. Make the questions more challenging">
+            <button type="button" id="ai-edit" class="btn btn-purple">${icon('wand-2')}<span>Apply AI edit</span></button>
           </div>
           <div class="ai-row">
-            <label class="ai-count"><span>Questions</span><select id="ai-count" class="select">${[3, 5, 10, 15, 20].map((n) => `<option ${n === 5 ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-            <button type="button" id="ai-more" class="btn">${icon('plus')}<span>Add more questions</span></button>
+            <label class="ai-count" for="ai-count"><span>Questions</span><select id="ai-count" class="select">${[3, 5, 10, 15, 20].map((n) => `<option ${n === 5 ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+            <button type="button" id="ai-more" class="btn">${icon('plus')}<span>Add questions</span></button>
             <button type="button" id="ai-extend" class="btn">${icon('layers')}<span>Extend quiz</span></button>
           </div>
-          <p class="ai-hint">Add more keeps the same level. Extend goes deeper and a bit harder. The text box above can steer both. You review everything before saving.</p>
+          <p class="ai-hint">Add questions keeps the same difficulty. Extend quiz adds deeper, harder questions. Review everything before saving.</p>
         </section>
         <div id="b-status" class="builder-status" role="status"></div>
         <div id="b-questions"></div>
         <button type="button" id="b-add" class="btn btn-purple btn-block">${icon('plus')}<span>Add question</span></button>
       </div>
       <div class="modal-foot">
-        <button type="button" id="b-local" class="btn">Keep on this device</button>
-        <button type="button" id="b-publish" class="btn btn-lime">Publish</button>
+        <button type="button" id="b-local" class="btn">Save on this device</button>
+        <button type="button" id="b-publish" class="btn btn-lime">Publish quiz</button>
         <button type="button" id="b-play" class="btn btn-ink">${icon('play')}<span>Save and play</span></button>
       </div>
     </div>`);
@@ -78,10 +86,15 @@ export function openBuilder(quiz = null, opts = {}) {
   const status = (text, kind = 'ok') => {
     const node = root.querySelector('#b-status');
     node.className = `builder-status ${kind}`;
+    node.setAttribute('role', kind === 'err' ? 'alert' : 'status');
     node.textContent = text;
   };
+  const clearInvalids = () => {
+    root.querySelectorAll('[aria-invalid="true"]').forEach((el) => el.removeAttribute('aria-invalid'));
+  };
   const renumber = () => list.querySelectorAll('.builder-q').forEach((block, i) => {
-    block.querySelector('.builder-q-head b').textContent = `QUESTION ${i + 1}`;
+    block.querySelector('.builder-q-head b').textContent = `Question ${i + 1}`;
+    block.querySelector('[data-remove]')?.setAttribute('aria-label', `Remove question ${i + 1}`);
   });
   const add = (q = blankQuestion()) => {
     const block = questionBlock(q, list.children.length + 1);
@@ -99,7 +112,7 @@ export function openBuilder(quiz = null, opts = {}) {
       topic: root.querySelector('#b-topic').value.trim() || 'Custom',
       grade: root.querySelector('#b-grade').value.trim() || 'All Grades',
       difficulty: root.querySelector('#b-diff').value,
-      emoji: root.querySelector('#b-emoji').value.trim() || '✍️'
+      emoji: meta.emoji || ''
     },
     questions: Array.from(list.querySelectorAll('.builder-q')).map((block) => ({
       question: block.querySelector('.builder-question').value.trim(),
@@ -109,9 +122,29 @@ export function openBuilder(quiz = null, opts = {}) {
   });
 
   const validate = (data) => {
-    if (!data.title) return 'Please add a quiz title.';
-    if (!data.questions.length) return 'Please add at least one complete question.';
-    if (data.questions.some((q) => q.options.length < 4 || q.options.some((o) => !o))) return 'Each question needs four answer options.';
+    clearInvalids();
+    if (!data.title) {
+      const titleInput = root.querySelector('#b-title');
+      titleInput.setAttribute('aria-invalid', 'true');
+      titleInput.focus();
+      return 'Add a quiz title.';
+    }
+    if (!data.questions.length) {
+      const firstQ = list.querySelector('.builder-question');
+      if (firstQ) { firstQ.setAttribute('aria-invalid', 'true'); firstQ.focus(); }
+      return 'Add at least one complete question.';
+    }
+    const incompleteBlock = Array.from(list.querySelectorAll('.builder-q')).find((block) => {
+      const qText = block.querySelector('.builder-question').value.trim();
+      const optsVals = Array.from(block.querySelectorAll('.builder-option')).map((i) => i.value.trim());
+      return (qText || optsVals.some(Boolean)) && (!qText || optsVals.some((o) => !o));
+    });
+    if (incompleteBlock || data.questions.some((q) => q.options.length < 4 || q.options.some((o) => !o))) {
+      const target = incompleteBlock?.querySelector('.builder-question:placeholder-shown, .builder-option:placeholder-shown')
+        || Array.from(incompleteBlock?.querySelectorAll('.input') || []).find((inp) => !inp.value.trim());
+      if (target) { target.setAttribute('aria-invalid', 'true'); target.focus(); }
+      return 'Fill in all four answer options for each question.';
+    }
     return null;
   };
 
@@ -134,7 +167,6 @@ export function openBuilder(quiz = null, opts = {}) {
     root.querySelector('#b-topic').value = data.metadata?.topic || 'Custom';
     root.querySelector('#b-grade').value = String(data.metadata?.grade || 'All Grades');
     root.querySelector('#b-diff').value = ['Easy', 'Medium', 'Hard'].includes(data.metadata?.difficulty) ? data.metadata.difficulty : 'Medium';
-    root.querySelector('#b-emoji').value = data.metadata?.emoji || '✍️';
     list.replaceChildren();
     (data.questions?.length ? data.questions : [blankQuestion()]).forEach((q) => add(q));
   };
@@ -150,7 +182,7 @@ export function openBuilder(quiz = null, opts = {}) {
       root.querySelector('#ai-undo').hidden = false;
       result(current);
     } catch (error) {
-      status(error.message || 'The AI request failed.', 'err');
+      status(error.message || 'The AI request failed. Try again.', 'err');
     } finally {
       aiButtons.forEach((b) => { b.disabled = false; });
     }
@@ -160,25 +192,32 @@ export function openBuilder(quiz = null, opts = {}) {
     const fresh = await extendQuizAI(current, { count, style, instruction: instrBox.value.trim() });
     return (cur) => {
       fresh.forEach((q) => add(q));
-      status(`Added ${fresh.length} questions (now ${cur.questions.length + fresh.length}). Review them, then save.`, 'ok');
-      list.lastElementChild?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      status(`Added ${fresh.length} questions (${cur.questions.length + fresh.length} total). Review them, then save.`, 'ok');
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      list.lastElementChild?.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
     };
   });
   root.querySelector('#ai-more').addEventListener('click', () => extend('more', 'Writing more questions'));
   root.querySelector('#ai-extend').addEventListener('click', () => extend('deeper', 'Extending the quiz'));
   root.querySelector('#ai-edit').addEventListener('click', () => {
     const instruction = instrBox.value.trim();
-    if (!instruction) { status('Type what you want the AI to change first.', 'err'); instrBox.focus(); return; }
+    if (!instruction) {
+      instrBox.setAttribute('aria-invalid', 'true');
+      status('Enter what you want the AI to change first.', 'err');
+      instrBox.focus();
+      return;
+    }
+    instrBox.removeAttribute('aria-invalid');
     runAI('Editing with AI', async (current) => {
       const edited = await editQuizAI(current, instruction);
-      return () => { setForm({ ...edited }); status('AI edit applied. Review it, then save. You can undo it.', 'ok'); instrBox.value = ''; };
+      return () => { setForm({ ...edited }); status('AI edit applied. Review it, then save or undo.', 'ok'); instrBox.value = ''; };
     });
   });
   root.querySelector('#ai-undo').addEventListener('click', () => {
     if (!undoState) return;
     setForm(undoState); undoState = null;
     root.querySelector('#ai-undo').hidden = true;
-    status('Undone.', 'ok');
+    status('AI change undone.', 'ok');
   });
   if (opts.focusAI) setTimeout(() => instrBox.focus({ preventScroll: false }), 50);
 
@@ -196,13 +235,13 @@ export function openBuilder(quiz = null, opts = {}) {
     try {
       const saved = await publishQuiz(data);
       if (saved.duplicate && !saved.updated) {
-        status('A quiz with this title and topic is already published, so it was not replaced. Change the title to publish yours as a new one, or keep it on this device.', 'err');
+        status('A quiz with this title and topic is already published. Change the title to publish a new copy, or save it on this device.', 'err');
         return;
       }
-      status(saved.updated ? 'Published. The existing quiz was updated with your extra questions.' : 'Quiz published.', 'ok');
+      status(saved.updated ? 'Published. Existing quiz updated with your new questions.' : 'Quiz published.', 'ok');
       document.dispatchEvent(new CustomEvent('dquest:library-changed'));
     } catch (error) {
-      status(`Publish failed: ${error.message}`, 'err');
+      status(`Unable to publish: ${error.message}`, 'err');
     }
   });
   return { close };
