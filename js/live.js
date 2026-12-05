@@ -1,9 +1,28 @@
 // Live quiz: host and player flows over Supabase realtime broadcast channels (no custom backend).
 // The host's browser is the game server. Players send answers; the host scores and broadcasts.
-// All markup is built here with the lv-* classes from css/live.css (paper-and-lime, mobile first).
+// All markup is built here with the lv-* classes from css/live.css (warm paper, citrus, cobalt).
 
 (() => {
-    const DEFAULT_EMOJIS = ['🧠', '🚀', '🦉', '🪐', '🎯', '🎸', '🐉', '🦾', '🧩', '🔥', '🌟', '🎮'];
+    const DEFAULT_AVATARS = [
+        { key: 'brain', label: 'Brain' },
+        { key: 'rocket', label: 'Rocket' },
+        { key: 'compass', label: 'Compass' },
+        { key: 'orbit', label: 'Orbit' },
+        { key: 'target', label: 'Target' },
+        { key: 'music', label: 'Music' },
+        { key: 'flame', label: 'Flame' },
+        { key: 'cpu', label: 'Chip' },
+        { key: 'puzzle', label: 'Puzzle' },
+        { key: 'zap', label: 'Bolt' },
+        { key: 'star', label: 'Star' },
+        { key: 'gamepad-2', label: 'Controller' }
+    ];
+    const LEGACY_EMOJI_TO_ICON = {
+        '🧠': 'brain', '🚀': 'rocket', '🦉': 'compass', '🪐': 'orbit',
+        '🎯': 'target', '🎸': 'music', '🐉': 'flame', '🦾': 'cpu',
+        '🧩': 'puzzle', '🔥': 'zap', '🌟': 'star', '🎮': 'gamepad-2'
+    };
+    const VALID_AVATAR_KEYS = new Set(DEFAULT_AVATARS.map((a) => a.key));
     const QUESTION_PREP_MS = 6000;
     const ANSWER_WINDOW_MS = 30000;
     const LETTERS = ['A', 'B', 'C', 'D'];
@@ -42,6 +61,17 @@
     }
     const icons = () => { if (window.lucide) window.lucide.createIcons(); };
 
+    function resolveAvatarKey(value) {
+        if (VALID_AVATAR_KEYS.has(value)) return value;
+        if (LEGACY_EMOJI_TO_ICON[value]) return LEGACY_EMOJI_TO_ICON[value];
+        return 'brain';
+    }
+
+    function avatarIconHtml(value) {
+        const key = resolveAvatarKey(value);
+        return `<i data-lucide="${key}" aria-hidden="true"></i>`;
+    }
+
     // ---------- identity ----------
     function getTabSessionId() {
         const key = 'dquest_live_tab_id';
@@ -59,7 +89,7 @@
         const sessionId = getTabSessionId();
         let parsed = {};
         try { parsed = JSON.parse(stored || '{}') || {}; } catch { parsed = {}; }
-        state.me = { id: sessionId, name: parsed.name || 'Player', emoji: parsed.emoji || '🧠' };
+        state.me = { id: sessionId, name: parsed.name || 'Player', emoji: resolveAvatarKey(parsed.emoji) };
         if (!stored) saveIdentity();
     }
 
@@ -106,7 +136,7 @@
     }
 
     // In-page confirm so it works the same on phones and never gets blocked.
-    function confirmDialog(message, okLabel = 'Yes') {
+    function confirmDialog(message, okLabel = 'Confirm') {
         return new Promise((resolve) => {
             const wrap = document.createElement('div');
             wrap.className = 'lv-dialog';
@@ -142,7 +172,7 @@
 
     function soundButton() {
         const on = window.DQSfx ? window.DQSfx.enabled : false;
-        return `<button type="button" class="btn btn-sm btn-icon" id="lv-sound" aria-label="${on ? 'Mute sound' : 'Turn sound on'}" aria-pressed="${on ? 'false' : 'true'}"><i data-lucide="${on ? 'volume-2' : 'volume-x'}"></i></button>`;
+        return `<button type="button" class="btn btn-sm btn-icon" id="lv-sound" aria-label="${on ? 'Mute sound' : 'Turn sound on'}" aria-pressed="${on ? 'false' : 'true'}"><i data-lucide="${on ? 'volume-2' : 'volume-x'}" aria-hidden="true"></i></button>`;
     }
 
     function renderTop() {
@@ -157,26 +187,26 @@
                     ${tracker}
                     <span class="lv-top-actions">
                         ${soundButton()}
-                        <button type="button" class="btn btn-sm btn-icon" id="lv-fullscreen" aria-label="Toggle fullscreen"><i data-lucide="maximize-2"></i></button>
-                        <button type="button" class="btn btn-sm btn-coral" id="lv-end"><i data-lucide="square"></i><span>End quiz</span></button>
+                        <button type="button" class="btn btn-sm btn-icon" id="lv-fullscreen" aria-label="Toggle fullscreen"><i data-lucide="maximize-2" aria-hidden="true"></i></button>
+                        <button type="button" class="btn btn-sm btn-coral" id="lv-end"><i data-lucide="square" aria-hidden="true"></i><span>End quiz</span></button>
                     </span>
                 </header>`;
         }
         return `
             <header class="lv-top">
-                <span class="lv-me"><span class="lv-me-emoji">${esc(state.me?.emoji || '🎯')}</span><b>${esc(state.me?.name || 'Player')}</b></span>
+                <span class="lv-me"><span class="lv-me-emoji" aria-hidden="true">${avatarIconHtml(state.me?.emoji)}</span><b>${esc(state.me?.name || 'Player')}</b></span>
                 ${tracker}
                 <span class="lv-top-actions">
-                    <span class="chip chip-purple" id="lv-points">${formatPoints(state.scores[state.me?.id] || 0)} pts</span>
+                    <span class="chip chip-secondary" id="lv-points">${formatPoints(state.scores[state.me?.id] || 0)} pts</span>
                     ${soundButton()}
-                    <button type="button" class="btn btn-sm btn-icon" id="lv-leave" aria-label="Leave room"><i data-lucide="log-out"></i></button>
+                    <button type="button" class="btn btn-sm btn-icon" id="lv-leave" aria-label="Leave room"><i data-lucide="log-out" aria-hidden="true"></i></button>
                 </span>
             </header>`;
     }
 
     function wireTop() {
         const snd = document.getElementById('lv-sound');
-        if (snd) snd.onclick = () => { const on = window.DQSfx?.toggle(); snd.setAttribute('aria-pressed', String(!on)); snd.innerHTML = `<i data-lucide="${on ? 'volume-2' : 'volume-x'}"></i>`; snd.setAttribute('aria-label', on ? 'Mute sound' : 'Turn sound on'); icons(); if (on) sfx('tap'); };
+        if (snd) snd.onclick = () => { const on = window.DQSfx?.toggle(); snd.setAttribute('aria-pressed', String(!on)); snd.innerHTML = `<i data-lucide="${on ? 'volume-2' : 'volume-x'}" aria-hidden="true"></i>`; snd.setAttribute('aria-label', on ? 'Mute sound' : 'Turn sound on'); icons(); if (on) sfx('tap'); };
         const fs = document.getElementById('lv-fullscreen');
         if (fs) fs.onclick = () => {
             if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
@@ -190,7 +220,7 @@
         };
         const leave = document.getElementById('lv-leave');
         if (leave) leave.onclick = async () => {
-            if (!await confirmDialog('Leave this live quiz?', 'Leave')) return;
+            if (!await confirmDialog('Leave this live quiz?', 'Leave room')) return;
             closeOverlay();
         };
     }
@@ -254,7 +284,7 @@
             id: player.id,
             role: 'player',
             name: player.name || existing.name || 'Player',
-            emoji: player.emoji || existing.emoji || '🎯'
+            emoji: resolveAvatarKey(player.emoji || existing.emoji)
         };
         if (typeof state.scores[player.id] !== 'number') state.scores[player.id] = 0;
     }
@@ -265,7 +295,7 @@
         Object.values(state.presence)
             .filter((entry) => entry.role === 'player' && entry.id)
             .forEach((entry) => {
-                merged[entry.id] = { id: entry.id, role: 'player', name: entry.name || merged[entry.id]?.name || 'Player', emoji: entry.emoji || merged[entry.id]?.emoji || '🎯' };
+                merged[entry.id] = { id: entry.id, role: 'player', name: entry.name || merged[entry.id]?.name || 'Player', emoji: resolveAvatarKey(entry.emoji || merged[entry.id]?.emoji) };
             });
         return Object.values(merged);
     }
@@ -291,6 +321,7 @@
             <div class="lv-timer" id="lv-timer" role="timer" aria-label="Time left">
                 <span class="lv-timer-num" id="lv-timer-num">${seconds}</span>
                 <span class="lv-timer-track"><span class="lv-timer-fill" id="lv-timer-fill"></span></span>
+                <span class="lv-timer-alert"><i data-lucide="alert-triangle" aria-hidden="true"></i><span>Hurry</span></span>
             </div>`;
     }
 
@@ -299,14 +330,14 @@
         const fill = document.getElementById('lv-timer-fill');
         const box = document.getElementById('lv-timer');
         if (num) num.textContent = String(remaining);
-        if (fill) fill.style.width = `${Math.max(0, Math.min(100, (remaining / total) * 100))}%`;
+        if (fill) fill.style.setProperty('--timer-ratio', String(Math.max(0, Math.min(1, remaining / total))));
         if (box) box.classList.toggle('is-low', remaining <= 5);
     }
 
     function optionsHtml(options, { interactive = false, locked = false } = {}) {
         return `<div class="lv-opts" id="live-options">${options.map((text, idx) => {
             const letter = LETTERS[idx] || String.fromCharCode(65 + idx);
-            const inner = `<span class="lv-letter l${idx}">${letter}</span><span class="lv-opt-text">${esc(text)}</span>`;
+            const inner = `<span class="lv-letter l${idx}">${letter}</span><span class="lv-opt-text">${esc(text)}</span>${locked ? '<span class="lv-opt-badge"><i data-lucide="lock" aria-hidden="true"></i><span>Locked</span></span>' : ''}`;
             return interactive
                 ? `<button type="button" class="lv-opt" data-idx="${idx}" id="live-option-${idx}">${inner}</button>`
                 : `<div class="lv-opt${locked ? ' is-locked' : ''}" data-host-option="${idx}" id="live-option-${idx}">${inner}</div>`;
@@ -327,9 +358,9 @@
         const score = state.scores[p.id] || 0;
         return `
             <li class="lv-player">
-                <span class="lv-avatar">${esc(p.emoji || '🎯')}</span>
+                <span class="lv-avatar" aria-hidden="true">${avatarIconHtml(p.emoji)}</span>
                 <span class="lv-player-name"><b>${esc(p.name || 'Player')}</b>${score ? `<small>${formatPoints(score)} pts</small>` : ''}</span>
-                <button type="button" class="btn btn-sm btn-icon" data-kick-player="${esc(p.id)}" aria-label="Remove ${esc(p.name || 'player')}"><i data-lucide="x"></i></button>
+                <button type="button" class="btn btn-sm btn-icon" data-kick-player="${esc(p.id)}" aria-label="Remove ${esc(p.name || 'player')}"><i data-lucide="x" aria-hidden="true"></i></button>
             </li>`;
     }
 
@@ -344,32 +375,32 @@
         renderStage(`
             <div class="lv-lobby" id="lv-lobby">
                 <section class="lv-card lv-pin-card">
-                    <p class="lv-eyebrow">Live room · ${esc(state.quizItem?.content?.title || 'Quiz')}</p>
+                    <p class="lv-eyebrow">Live room — ${esc(state.quizItem?.content?.title || 'Quiz')}</p>
                     <p class="lv-pin-label">Game PIN</p>
                     <div class="lv-pin" aria-label="Game PIN ${esc(state.roomCode)}">${esc(state.roomCode)}</div>
                     <div class="lv-pin-actions">
-                        <button type="button" class="btn btn-sm" id="copy-room"><i data-lucide="copy"></i><span>Copy PIN</span></button>
-                        <button type="button" class="btn btn-sm" id="copy-link"><i data-lucide="link"></i><span>Copy link</span></button>
+                        <button type="button" class="btn btn-sm" id="copy-room"><i data-lucide="copy" aria-hidden="true"></i><span>Copy PIN</span></button>
+                        <button type="button" class="btn btn-sm" id="copy-link"><i data-lucide="link" aria-hidden="true"></i><span>Copy link</span></button>
                     </div>
                     <div class="lv-join-how">
-                        <img src="${qrSrc}" alt="QR code to join" width="132" height="132" loading="lazy">
+                        <img src="${qrSrc}" alt="QR code to join room ${esc(state.roomCode)}" width="132" height="132" loading="lazy">
                         <ol>
                             <li>Open <b>${esc(window.location.host)}</b> or scan the code</li>
-                            <li>Tap <b>Join live quiz</b></li>
+                            <li>Select <b>Join live quiz</b></li>
                             <li>Enter the PIN and a nickname</li>
                         </ol>
                     </div>
                     <div class="lv-meta"><span class="chip">${totalQuestions} questions</span><span class="chip">Grade ${esc(grade)}</span><span class="chip">${esc(difficulty)}</span></div>
                 </section>
                 <section class="lv-card lv-players-card">
-                    <h2 class="lv-h2"><i data-lucide="users"></i> Players <span class="chip chip-lime">${participants.length}</span></h2>
+                    <h2 class="lv-h2"><i data-lucide="users" aria-hidden="true"></i> Players <span class="chip chip-lime">${participants.length}</span></h2>
                     ${participants.length
                         ? `<ul class="lv-players">${participants.map(participantCard).join('')}</ul>`
                         : '<p class="lv-empty">Waiting for players. Share the PIN or QR code.</p>'}
                 </section>
             </div>
             <footer class="lv-bar">
-                <button type="button" class="btn btn-lime btn-big" id="start-live-quiz"><i data-lucide="play"></i><span data-start-label>${participants.length ? `Start with ${participants.length} player${participants.length === 1 ? '' : 's'}` : 'Start live quiz'}</span></button>
+                <button type="button" class="btn btn-lime btn-big" id="start-live-quiz"><i data-lucide="play" aria-hidden="true"></i><span data-start-label>${participants.length ? `Start with ${participants.length} player${participants.length === 1 ? '' : 's'}` : 'Start live quiz'}</span></button>
             </footer>`, 'stage-lobby');
 
         document.getElementById('copy-room').onclick = (event) => copyText(state.roomCode, event.currentTarget, 'PIN copied');
@@ -377,7 +408,7 @@
 
         const startBtn = document.getElementById('start-live-quiz');
         startBtn.onclick = async () => {
-            if (!participants.length && !await confirmDialog('No players have joined yet. Start anyway?', 'Start')) return;
+            if (!participants.length && !await confirmDialog('No players have joined yet. Start anyway?', 'Start quiz')) return;
             startBtn.disabled = true;
             startBtn.querySelector('[data-start-label]').textContent = 'Starting…';
             startLiveSession();
@@ -387,7 +418,7 @@
             kickBtn.onclick = async () => {
                 const playerId = kickBtn.getAttribute('data-kick-player');
                 const target = participants.find((p) => p.id === playerId);
-                if (!await confirmDialog(`Remove ${target?.name || 'this player'} from the room?`, 'Remove')) return;
+                if (!await confirmDialog(`Remove ${target?.name || 'this player'} from the room?`, 'Remove player')) return;
                 delete state.players[playerId];
                 delete state.scores[playerId];
                 broadcast({ type: 'kick-player', targetId: playerId, reason: 'Removed by host' });
@@ -414,8 +445,8 @@
                 <h1 class="lv-big">${esc(payload.title)}</h1>
                 <p class="lv-sub">${payload.totalQuestions ? `${payload.totalQuestions} questions. ` : ''}${isHost ? 'Players are ready when you are.' : 'Your host is about to begin.'}</p>
                 ${isHost
-                    ? '<button type="button" class="btn btn-lime btn-big" id="title-next-btn"><i data-lucide="play"></i><span>Show the first question</span></button>'
-                    : '<span class="chip chip-lime lv-pulse">Get ready…</span>'}
+                    ? '<button type="button" class="btn btn-lime btn-big" id="title-next-btn"><i data-lucide="play" aria-hidden="true"></i><span>Show first question</span></button>'
+                    : '<span class="chip chip-lime lv-pulse"><i data-lucide="clock" aria-hidden="true"></i><span>Get ready…</span></span>'}
             </div>`, 'stage-title');
         if (isHost) document.getElementById('title-next-btn').onclick = () => handleTitleNext();
     }
@@ -429,11 +460,11 @@
         let side = '';
         if (mode === 'prep') {
             side = `<div class="lv-prep"><span class="chip" id="host-prep-countdown">Options open in ${Math.round(QUESTION_PREP_MS / 1000)}s</span>
-                <button type="button" class="btn btn-sm btn-lime" id="open-options-btn"><i data-lucide="unlock"></i><span>Open options now</span></button></div>`;
+                <button type="button" class="btn btn-sm btn-lime" id="open-options-btn"><i data-lucide="unlock" aria-hidden="true"></i><span>Open options now</span></button></div>`;
         } else if (mode === 'live') {
             side = `${timerHtml(Math.round(ANSWER_WINDOW_MS / 1000))}
-                <div class="lv-live-row"><span class="chip chip-purple" id="lv-answered">${answered} / ${expected} answered</span>
-                <button type="button" class="btn btn-sm btn-coral" id="end-question-btn"><i data-lucide="eye"></i><span>Reveal now</span></button></div>`;
+                <div class="lv-live-row"><span class="chip chip-secondary" id="lv-answered"><i data-lucide="users" aria-hidden="true"></i><span>${answered} / ${expected} answered</span></span>
+                <button type="button" class="btn btn-sm btn-coral" id="end-question-btn"><i data-lucide="eye" aria-hidden="true"></i><span>Reveal now</span></button></div>`;
         }
         renderStage(`
             <div class="lv-qscreen">
@@ -453,7 +484,7 @@
         renderStage(`
             <div class="lv-qscreen lv-qplayer">
                 ${questionCard(payload.question, payload.questionIndex)}
-                <p class="lv-sub"><span class="spin-loader"></span> Options are about to open…</p>
+                <p class="lv-sub"><span class="spin-loader" aria-hidden="true"></span> Options are about to open…</p>
             </div>`, 'stage-question-only');
     }
 
@@ -468,7 +499,7 @@
                 ${timerHtml(30)}
                 ${questionCard(payload.question, payload.questionIndex)}
                 ${optionsHtml(payload.options || [], { interactive: true })}
-                <p class="lv-sub" id="lv-answer-note" role="status">Tap your answer.</p>
+                <p class="lv-sub" id="lv-answer-note" role="status">Select your answer.</p>
             </div>`, 'stage-question-player');
         startPlayerCountdown(payload.startAt);
         const buttons = Array.from(document.querySelectorAll('#live-options button[data-idx]'));
@@ -478,7 +509,12 @@
                 const choice = parseInt(btn.getAttribute('data-idx'), 10);
                 state.myChoice = choice;
                 sendAnswer(choice, payload);
-                buttons.forEach((b) => { b.disabled = true; b.classList.add(b === btn ? 'is-selected' : 'is-dim'); });
+                buttons.forEach((b) => {
+                    b.disabled = true;
+                    b.classList.add(b === btn ? 'is-selected' : 'is-dim');
+                    if (b === btn) b.insertAdjacentHTML('beforeend', '<span class="lv-opt-badge"><i data-lucide="lock" aria-hidden="true"></i><span>Locked</span></span>');
+                });
+                icons();
                 const note = document.getElementById('lv-answer-note');
                 if (note) note.textContent = 'Answer locked in. Waiting for the others…';
                 sfx('lock');
@@ -496,14 +532,16 @@
             const total = payload.results.length || 1;
             const opts = (q.options || []).map((text, idx) => `
                 <div class="lv-opt ${idx === payload.correctIndex ? 'is-correct' : 'is-dim'}" data-host-option="${idx}" id="live-option-${idx}">
-                    <span class="lv-letter l${idx}">${LETTERS[idx]}</span><span class="lv-opt-text">${esc(text)}</span>
-                    <span class="lv-count" aria-label="${counts[idx]} players chose this"><i style="width:${Math.round((counts[idx] / total) * 100)}%"></i><b>${counts[idx]}</b></span>
+                    <span class="lv-letter l${idx}">${LETTERS[idx]}</span>
+                    <span class="lv-opt-text">${esc(text)}</span>
+                    ${idx === payload.correctIndex ? '<span class="lv-opt-badge"><i data-lucide="check" aria-hidden="true"></i><span>Correct</span></span>' : ''}
+                    <span class="lv-count" aria-label="${counts[idx]} players chose this"><i style="--share:${(counts[idx] / total).toFixed(3)}"></i><b>${counts[idx]}</b></span>
                 </div>`).join('');
             renderStage(`
                 <div class="lv-qscreen">
                     ${questionCard(q.question, state.questionIndex)}
                     <div class="lv-opts" id="live-options">${opts}</div>
-                    <footer class="lv-bar"><button type="button" class="btn btn-lime btn-big" id="to-leaderboard-btn"><i data-lucide="trophy"></i><span>Leaderboard</span></button></footer>
+                    <footer class="lv-bar"><button type="button" class="btn btn-lime btn-big" id="to-leaderboard-btn"><i data-lucide="trophy" aria-hidden="true"></i><span>Leaderboard</span></button></footer>
                 </div>`, 'stage-answer-reveal');
             document.getElementById('to-leaderboard-btn').onclick = () => showLeaderboardStage();
             return;
@@ -513,13 +551,14 @@
         const noAnswer = !mine || mine.choice === undefined || mine.choice === null;
         const ok = !noAnswer && mine.isCorrect;
         const correctText = payload.correctOption ?? payload.options?.[payload.correctIndex];
+        const markIcon = noAnswer ? 'clock' : ok ? 'check-circle-2' : 'x-circle';
         renderStage(`
             <div class="lv-center lv-result ${ok ? 'is-good' : 'is-bad'}">
-                <div class="lv-result-mark" aria-hidden="true">${noAnswer ? '⏰' : ok ? '✅' : '❌'}</div>
-                <h1 class="lv-big">${noAnswer ? "Time's up" : ok ? 'Correct!' : 'Not quite'}</h1>
+                <div class="lv-result-mark" aria-hidden="true"><i data-lucide="${markIcon}"></i></div>
+                <h1 class="lv-big">${noAnswer ? 'Time’s up' : ok ? 'Correct!' : 'Not quite'}</h1>
                 <p class="lv-points">${ok ? `+${formatPoints(mine.delta)} points` : noAnswer ? 'No answer locked this round.' : 'No points this round.'}</p>
                 ${!ok && correctText ? `<p class="lv-sub">Right answer: <b>${esc(correctText)}</b></p>` : ''}
-                ${mine ? `<span class="chip chip-lime">Rank ${mine.rank} of ${payload.results.length} · ${formatPoints(mine.total)} pts</span>` : ''}
+                ${mine ? `<div class="lv-meta"><span class="chip chip-lime">Rank #${mine.rank} of ${payload.results.length}</span><span class="chip">${formatPoints(mine.total)} pts</span></div>` : ''}
                 <p class="lv-sub">Next up shortly…</p>
             </div>`, `stage-player-result ${ok ? 'is-good' : 'is-bad'}`);
         sfx(noAnswer ? 'timeup' : ok ? 'correct' : 'wrong');
@@ -527,12 +566,14 @@
 
     // ---------- leaderboard ----------
     function rankRow(res, idx, meId) {
+        const isMe = res.id === meId;
         return `
-            <li class="lv-rank-row${res.id === meId ? ' is-me' : ''}" data-player-id="${esc(res.id)}">
-                <span class="lv-pos">${idx + 1}</span>
-                <span class="lv-avatar">${esc(res.emoji || '🎯')}</span>
-                <span class="lv-player-name"><b>${esc(res.name)}</b><small>${formatPoints(res.total)} pts${res.delta ? ` · +${formatPoints(res.delta)}` : ''}</small></span>
-                ${res.rankRise > 0 ? `<span class="lv-rise" aria-label="Up ${res.rankRise}">▲${res.rankRise}</span>` : ''}
+            <li class="lv-rank-row${isMe ? ' is-me' : ''}" data-player-id="${esc(res.id)}">
+                <span class="lv-pos">#${idx + 1}</span>
+                <span class="lv-avatar" aria-hidden="true">${avatarIconHtml(res.emoji)}</span>
+                <span class="lv-player-name"><b>${esc(res.name)}</b><small>${formatPoints(res.total)} pts${res.delta ? ` (+${formatPoints(res.delta)})` : ''}</small></span>
+                ${isMe ? '<span class="lv-me-tag">You</span>' : ''}
+                ${res.rankRise > 0 ? `<span class="lv-rise" aria-label="Up ${res.rankRise} places"><i data-lucide="arrow-up" aria-hidden="true"></i><span>${res.rankRise}</span></span>` : ''}
             </li>`;
     }
 
@@ -549,7 +590,7 @@
                 <h1 class="lv-big">Leaderboard</h1>
                 ${state.role === 'player' && mine ? `<p class="lv-sub">You are <b>#${mine.rank}</b> with ${formatPoints(mine.total)} points.</p>` : ''}
                 <ol class="lv-ranks" id="leaderboard-list">${shown.map((res, idx) => rankRow(res, idx, meId)).join('') || '<li class="lv-empty">No players yet.</li>'}</ol>
-                ${state.role === 'host' && !isFinal ? `<footer class="lv-bar"><button type="button" class="btn btn-lime btn-big" id="next-question-btn"><i data-lucide="${last ? 'flag' : 'skip-forward'}"></i><span>${last ? 'Finish quiz' : 'Next question'}</span></button></footer>` : ''}
+                ${state.role === 'host' && !isFinal ? `<footer class="lv-bar"><button type="button" class="btn btn-lime btn-big" id="next-question-btn"><i data-lucide="${last ? 'flag' : 'skip-forward'}" aria-hidden="true"></i><span>${last ? 'Finish quiz' : 'Next question'}</span></button></footer>` : ''}
                 ${state.role === 'player' ? '<p class="lv-sub">Waiting for the host…</p>' : ''}
             </div>`, 'stage-leaderboard');
 
@@ -581,11 +622,15 @@
     function podiumHtml(top) {
         const order = [top[1], top[0], top[2]]; // 2nd, 1st, 3rd so the winner stands in the middle
         const heights = ['is-second', 'is-first', 'is-third'];
-        const medals = ['🥈', '🥇', '🥉'];
+        const ranks = [
+            { label: '2nd', icon: 'medal' },
+            { label: '1st', icon: 'trophy' },
+            { label: '3rd', icon: 'award' }
+        ];
         return `<div class="lv-podium">${order.map((res, i) => res ? `
             <div class="lv-step ${heights[i]}">
-                <span class="lv-step-medal">${medals[i]}</span>
-                <span class="lv-avatar lv-avatar-lg">${esc(res.emoji || '🎯')}</span>
+                <span class="lv-step-medal"><i data-lucide="${ranks[i].icon}" aria-hidden="true"></i><span>${ranks[i].label}</span></span>
+                <span class="lv-avatar lv-avatar-lg" aria-hidden="true">${avatarIconHtml(res.emoji)}</span>
                 <b class="lv-step-name">${esc(res.name)}</b>
                 <span class="lv-step-pts">${formatPoints(res.total)} pts</span>
             </div>` : '<div class="lv-step is-empty"></div>').join('')}</div>`;
@@ -604,8 +649,8 @@
                 ${state.role === 'player' && meIdx >= 0 ? `<p class="lv-sub">You finished <b>#${meIdx + 1}</b> of ${sorted.length} with ${formatPoints(sorted[meIdx].total)} points.</p>` : ''}
                 ${sorted.length > 3 ? `<ol class="lv-ranks">${sorted.slice(3, 10).map((res, i) => rankRow(res, i + 3, state.me.id)).join('')}</ol>` : ''}
                 ${state.role === 'host'
-                    ? '<footer class="lv-bar"><button type="button" class="btn btn-lime btn-big" id="end-quiz-btn"><i data-lucide="check"></i><span>Close room</span></button></footer>'
-                    : '<button type="button" class="btn btn-big" id="leave-final-btn"><i data-lucide="log-out"></i><span>Leave room</span></button>'}
+                    ? '<footer class="lv-bar"><button type="button" class="btn btn-lime btn-big" id="end-quiz-btn"><i data-lucide="check" aria-hidden="true"></i><span>Close room</span></button></footer>'
+                    : '<button type="button" class="btn btn-big" id="leave-final-btn"><i data-lucide="log-out" aria-hidden="true"></i><span>Leave room</span></button>'}
             </div>`, 'stage-finale');
         const endBtn = document.getElementById('end-quiz-btn');
         if (endBtn) endBtn.onclick = () => { broadcast({ type: 'end-session' }); closeOverlay(); };
@@ -628,7 +673,7 @@
             renderHostLobby();
         } catch (error) {
             console.error('Failed to start live room:', error);
-            toast('Could not create the live room. Please try again.', true);
+            toast('Could not create the live room. Try again.', true);
             closeOverlay();
         }
     }
@@ -912,7 +957,7 @@
     function showPlayerTimeUpState() {
         document.querySelectorAll('#live-options button[data-idx]').forEach((btn) => { btn.disabled = true; btn.classList.add('is-dim'); });
         const note = document.getElementById('lv-answer-note');
-        if (note) note.textContent = "Time's up. Wait for the reveal.";
+        if (note) note.textContent = 'Time’s up. Wait for the reveal.';
         sfx('timeup');
     }
 
@@ -943,7 +988,11 @@
         const answeredExpected = expectedIds.filter((id) => Boolean(answerMap[id])).length;
 
         const chip = document.getElementById('lv-answered');
-        if (chip) chip.textContent = `${answeredExpected} / ${expectedIds.length} answered`;
+        if (chip) {
+            const span = chip.querySelector('span');
+            if (span) span.textContent = `${answeredExpected} / ${expectedIds.length} answered`;
+            else chip.textContent = `${answeredExpected} / ${expectedIds.length} answered`;
+        }
 
         if (expectedIds.length > 0 && answeredExpected >= expectedIds.length && !state.revealTriggered) finishQuestion(false);
     }
@@ -1029,19 +1078,20 @@
         state.role = 'player';
         state.status = 'join';
         const me = state.me;
+        const currentKey = resolveAvatarKey(me.emoji);
         shell.innerHTML = `
             <div class="lv-stage is-player stage-join">
-                <header class="lv-top"><span class="chip chip-purple">Join a live quiz</span><span class="lv-top-actions"><button type="button" class="btn btn-sm btn-icon" id="cancel-join" aria-label="Close"><i data-lucide="x"></i></button></span></header>
+                <header class="lv-top"><span class="chip chip-secondary">Join a live quiz</span><span class="lv-top-actions"><button type="button" class="btn btn-sm btn-icon" id="cancel-join" aria-label="Close"><i data-lucide="x" aria-hidden="true"></i></button></span></header>
                 <main class="lv-main">
                     <form class="lv-card lv-join" id="lv-join-form" novalidate>
-                        <div class="lv-join-me"><span class="lv-avatar lv-avatar-lg" id="live-preview-emoji">${esc(me.emoji)}</span><div><small>You</small><b id="live-preview-name">${esc(me.name)}</b></div></div>
+                        <div class="lv-join-me"><span class="lv-avatar lv-avatar-lg" id="live-preview-emoji" aria-hidden="true">${avatarIconHtml(currentKey)}</span><div><small>You</small><b id="live-preview-name">${esc(me.name)}</b></div></div>
                         <label class="field"><span>Game PIN</span><input class="input lv-pin-input" id="join-code" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" value="${esc(prefill || '')}" placeholder="123456"></label>
                         <label class="field"><span>Nickname</span><input class="input" id="join-name" maxlength="20" autocomplete="nickname" value="${esc(me.name === 'Player' ? '' : me.name)}" placeholder="Your name"></label>
-                        <div class="field"><span>Pick an emoji</span>
-                            <div class="lv-emoji-grid emoji-picker">${DEFAULT_EMOJIS.map((em) => `<button type="button" data-emoji="${em}" class="lv-emoji${me.emoji === em ? ' is-on' : ''}" aria-pressed="${me.emoji === em}">${em}</button>`).join('')}</div>
+                        <div class="field"><span>Pick an avatar icon</span>
+                            <div class="lv-emoji-grid emoji-picker" role="group" aria-label="Avatar icon picker">${DEFAULT_AVATARS.map((av) => `<button type="button" data-emoji="${av.key}" class="lv-emoji${currentKey === av.key ? ' is-on' : ''}" aria-label="${av.label}" aria-pressed="${currentKey === av.key}"><i data-lucide="${av.key}" aria-hidden="true"></i></button>`).join('')}</div>
                         </div>
                         <p class="lv-error" id="join-error" role="alert" hidden></p>
-                        <button type="submit" class="btn btn-lime btn-big btn-block" id="submit-join"><i data-lucide="log-in"></i><span data-join-label>Join room</span></button>
+                        <button type="submit" class="btn btn-lime btn-big btn-block" id="submit-join"><i data-lucide="log-in" aria-hidden="true"></i><span data-join-label>Join room</span></button>
                     </form>
                 </main>
             </div>`;
@@ -1054,7 +1104,9 @@
                 const em = btn.getAttribute('data-emoji');
                 updateIdentity({ emoji: em });
                 shell.querySelectorAll('.lv-emoji').forEach((b) => { b.classList.toggle('is-on', b === btn); b.setAttribute('aria-pressed', String(b === btn)); });
-                document.getElementById('live-preview-emoji').textContent = em;
+                const prev = document.getElementById('live-preview-emoji');
+                if (prev) prev.innerHTML = avatarIconHtml(em);
+                icons();
                 sfx('tap');
             };
         });
@@ -1111,10 +1163,10 @@
         renderStage(`
             <div class="lv-center lv-waiting">
                 <span class="chip chip-lime">Room ${esc(state.roomCode)}</span>
-                <span class="lv-avatar lv-avatar-xl">${esc(state.me.emoji)}</span>
-                <h1 class="lv-big">You're in, ${esc(state.me.name)}!</h1>
-                ${state.quizMeta?.title ? `<p class="lv-sub"><b>${esc(state.quizMeta.title)}</b>${state.quizMeta.totalQuestions ? ` · ${state.quizMeta.totalQuestions} questions` : ''}</p>` : ''}
-                <p class="lv-sub"><span class="spin-loader"></span> Waiting for the host to start. Keep this screen open.</p>
+                <span class="lv-avatar lv-avatar-xl" aria-hidden="true">${avatarIconHtml(state.me.emoji)}</span>
+                <h1 class="lv-big">You’re in, ${esc(state.me.name)}!</h1>
+                ${state.quizMeta?.title ? `<p class="lv-sub"><b>${esc(state.quizMeta.title)}</b>${state.quizMeta.totalQuestions ? ` (${state.quizMeta.totalQuestions} questions)` : ''}</p>` : ''}
+                <p class="lv-sub"><span class="spin-loader" aria-hidden="true"></span> Waiting for the host to start. Keep this screen open.</p>
             </div>`, 'stage-waiting');
     }
 

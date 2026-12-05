@@ -1,7 +1,6 @@
 // Solo quiz state machine: start, question, options, lock, reveal, finish.
-import { esc, icon, refreshIcons } from '../lib/dom.js';
+import { esc, icon, refreshIcons, topicIconName } from '../lib/dom.js';
 import { generateQuiz, suggestNextAI, extendQuizAI } from '../lib/generate.js';
-
 import { generationCard } from '../views/generation.js';
 import { cacheQuiz } from '../lib/storage.js';
 import { pickSuggestions, nextHeading, fallbackPool } from '../lib/suggest.js';
@@ -23,9 +22,11 @@ export function createGame({ stage, hud, audio, quiz }) {
 
   function setHud() {
     const total = questions.length;
-    hud.progress.textContent = s.phase === 'start' || s.phase === 'done' ? `${total} questions` : `Q ${s.index + 1}/${total}`;
+    hud.progress.textContent = s.phase === 'start' || s.phase === 'done' ? `${total} ${total === 1 ? 'question' : 'questions'}` : `Question ${s.index + 1} of ${total}`;
     hud.score.textContent = s.score.toLocaleString();
-    hud.bar.style.width = total ? `${(Math.min(s.index + (s.phase === 'revealed' || s.phase === 'done' ? 1 : 0), total) / total) * 100}%` : '0%';
+    const ratio = total ? Math.min(s.index + (s.phase === 'revealed' || s.phase === 'done' ? 1 : 0), total) / total : 0;
+    hud.bar.style.setProperty('--progress', String(ratio));
+    hud.bar.parentElement?.setAttribute('aria-valuenow', String(Math.round(ratio * 100)));
   }
 
   function render(html) {
@@ -36,16 +37,17 @@ export function createGame({ stage, hud, audio, quiz }) {
 
   function start({ auto = false } = {}) {
     s.phase = 'start';
+    const topicIcon = topicIconName(quiz.metadata?.topic, quiz.title);
     render(`
       <section class="screen center animate-slideUp">
-        <div class="hero-emoji">${esc(quiz.metadata?.emoji || '🎯')}</div>
+        <div class="hero-badge" aria-hidden="true">${icon(topicIcon)}</div>
         <h1 class="screen-title">${esc(quiz.title || 'Quiz')}</h1>
-        <p class="screen-sub">${questions.length} questions. 30 seconds each. Each right answer is worth ${POINTS} points.</p>
+        <p class="screen-sub">${questions.length} ${questions.length === 1 ? 'question' : 'questions'}. 30 seconds each. Every correct answer earns ${POINTS.toLocaleString()} points.</p>
         <div class="screen-actions">
-          <button id="go" class="btn btn-lime btn-big">${icon('play')}<span>Start quiz</span></button>
+          <button id="go" class="btn btn-lime btn-big" type="button">${icon('play')}<span>Start quiz</span></button>
           <a class="btn" href="index.html">${icon('home')}<span>Home</span></a>
         </div>
-        <p class="tip">Tip: press 1 to 4 to answer, Space to reveal options.</p>
+        <p class="tip">Keyboard shortcuts: press 1 to 4 to answer, Space to reveal options.</p>
       </section>`);
     document.getElementById('go').addEventListener('click', () => {
       audio.play('intro');
@@ -58,7 +60,7 @@ export function createGame({ stage, hud, audio, quiz }) {
 
   function intro() {
     s.phase = 'intro';
-    render(`<section class="screen center"><div class="q-badge pop">${s.index + 1}</div><p class="screen-sub">Question ${s.index + 1}</p></section>`);
+    render(`<section class="screen center"><div class="q-badge pop" aria-hidden="true">${s.index + 1}</div><p class="screen-sub">Question ${s.index + 1} of ${questions.length}</p></section>`);
     setTimeout(() => { audio.stop('intro'); showQuestion(); }, 1100);
   }
 
@@ -69,13 +71,22 @@ export function createGame({ stage, hud, audio, quiz }) {
     render(`
       <section class="screen play animate-slideUp">
         <div class="q-card"><span class="q-num">Q${s.index + 1}</span><h2 class="q-text">${esc(q.question)}</h2></div>
-        <div id="timer" class="timer" hidden><span id="timer-text">${TIME_PER_QUESTION}</span></div>
+        <div id="timer" class="timer-wrap" hidden>
+          <div class="timer" id="timer-box" role="timer" aria-label="Seconds remaining">
+            <span id="timer-text">${TIME_PER_QUESTION}</span>
+            <span class="timer-flag">${icon('alert-triangle')}<span>Hurry</span></span>
+          </div>
+        </div>
         <div id="options" class="options is-hidden">
           ${(q.options || []).map((opt, i) => `
-            <button class="opt" data-i="${i}" type="button"><b>${LETTERS[i]}</b><span>${esc(opt)}</span></button>`).join('')}
+            <button class="opt" data-i="${i}" type="button">
+              <b>${LETTERS[i]}</b>
+              <span class="opt-label">${esc(opt)}</span>
+              <span class="opt-state"></span>
+            </button>`).join('')}
         </div>
         <div id="foot" class="foot">
-          <button id="reveal" class="btn btn-purple btn-big" type="button">${icon('eye')}<span>Reveal options</span></button>
+          <button id="reveal" class="btn btn-secondary btn-big" type="button">${icon('eye')}<span>Reveal options</span></button>
         </div>
       </section>`);
     document.getElementById('reveal').addEventListener('click', revealOptions);
@@ -95,7 +106,7 @@ export function createGame({ stage, hud, audio, quiz }) {
 
   function tick() {
     const text = document.getElementById('timer-text');
-    const ring = document.getElementById('timer');
+    const ring = document.getElementById('timer-box');
     clearInterval(s.timer);
     s.timer = setInterval(() => {
       s.left -= 1;
@@ -105,8 +116,14 @@ export function createGame({ stage, hud, audio, quiz }) {
     }, 1000);
   }
 
-  function mark(i, cls) {
-    stage.querySelector(`.opt[data-i="${i}"]`)?.classList.add(cls);
+  function mark(i, cls, badgeHtml = '') {
+    const btn = stage.querySelector(`.opt[data-i="${i}"]`);
+    if (!btn) return;
+    btn.classList.add(cls);
+    if (badgeHtml) {
+      const slot = btn.querySelector('.opt-state');
+      if (slot) slot.innerHTML = badgeHtml;
+    }
   }
 
   function pick(i) {
@@ -115,8 +132,9 @@ export function createGame({ stage, hud, audio, quiz }) {
     s.phase = 'locked'; s.picked = i;
     audio.pause('clock');
     audio.play('lock');
-    mark(i, 'is-picked');
+    mark(i, 'is-picked', `${icon('lock')}<span>Locked</span>`);
     stage.querySelectorAll('.opt').forEach((b) => { b.disabled = true; });
+    refreshIcons(stage);
     setTimeout(reveal, LOCK_MS);
   }
 
@@ -132,17 +150,23 @@ export function createGame({ stage, hud, audio, quiz }) {
     const q = questions[s.index];
     const right = parseInt(q.correctIndex, 10);
     s.phase = 'revealed';
-    stage.querySelectorAll('.opt').forEach((b) => b.classList.remove('is-picked'));
-    mark(right, 'is-correct');
+    stage.querySelectorAll('.opt').forEach((b) => {
+      b.classList.remove('is-picked');
+      const slot = b.querySelector('.opt-state');
+      if (slot) slot.innerHTML = '';
+    });
+    mark(right, 'is-correct', `${icon('check')}<span>Correct</span>`);
     const gotIt = s.picked === right;
-    if (s.picked !== null && !gotIt) mark(s.picked, 'is-wrong');
+    if (s.picked !== null && !gotIt) mark(s.picked, 'is-wrong', `${icon('x')}<span>Wrong</span>`);
     if (gotIt) { s.score += POINTS; s.correct += 1; }
     if (s.picked !== null || gotIt) setTimeout(() => audio.play(gotIt ? 'correct' : 'wrong'), 80);
     const last = s.index >= questions.length - 1;
+    const verdictIcon = gotIt ? 'check-circle-2' : s.picked === null ? 'clock' : 'x-circle';
+    const verdictText = gotIt ? `Correct! +${POINTS.toLocaleString()}` : s.picked === null ? 'Time’s up' : 'Not quite';
     document.getElementById('foot').innerHTML = `
-      <p class="verdict ${gotIt ? 'good' : 'bad'}">${gotIt ? `Correct! +${POINTS}` : s.picked === null ? "Time's up" : 'Not quite'}</p>
+      <p class="verdict ${gotIt ? 'good' : 'bad'}">${icon(verdictIcon)}<span>${verdictText}</span></p>
       <button id="next" class="btn btn-lime btn-big" type="button"><span>${last ? 'See results' : 'Next question'}</span>${icon('arrow-right')}</button>`;
-    refreshIcons(document.getElementById('foot'));
+    refreshIcons(stage);
     document.getElementById('next').addEventListener('click', next);
     setHud();
   }
@@ -164,9 +188,16 @@ export function createGame({ stage, hud, audio, quiz }) {
       if (!more.length || !box) return;
       box.innerHTML = `<h3>Up next</h3>${more.map((m) => {
         const mi = describeQuiz(m.content || {});
-        return `<a class="related-item" href="${esc(playUrl(m))}"><span class="related-emoji">${esc(mi.emoji)}</span><span class="related-text"><b>${esc(mi.title)}</b><small>${esc(mi.topic)} · ${esc(mi.difficulty)} · ${mi.count} questions</small></span></a>`;
+        return `<a class="related-item" href="${esc(playUrl(m))}">
+          <span class="related-emoji" aria-hidden="true">${icon(topicIconName(mi.topic, mi.title))}</span>
+          <span class="related-text">
+            <b>${esc(mi.title)}</b>
+            <span class="related-meta"><span>${esc(mi.topic)}</span><span>${esc(mi.difficulty)}</span><span>${mi.count} questions</span></span>
+          </span>
+        </a>`;
       }).join('')}`;
       box.hidden = false;
+      refreshIcons(box);
     } catch { /* related quizzes are optional */ }
   }
 
@@ -190,20 +221,24 @@ export function createGame({ stage, hud, audio, quiz }) {
     if (!list.length) list = pickSuggestions(fallbackPool(quiz), { pct, difficulty, count: 3 });
     box.hidden = false;
     box.innerHTML = `<h3>${esc(nextHeading(pct))}</h3><div class="next-list">${list.map((x, i) => `
-      <button type="button" class="next-btn" data-i="${i}"><span class="next-emoji">${esc(x.emoji || '🎯')}</span><span class="next-text"><b>${esc(x.title)}</b></span>${icon('arrow-right')}</button>`).join('')}</div>
+      <button type="button" class="next-btn" data-i="${i}">
+        <span class="next-emoji" aria-hidden="true">${icon(topicIconName(x.title, x.prompt))}</span>
+        <span class="next-text"><b>${esc(x.title)}</b></span>
+        ${icon('arrow-right')}
+      </button>`).join('')}</div>
       <p class="next-note" id="next-note" role="status"></p>`;
     refreshIcons(box);
     const note = box.querySelector('#next-note');
     box.querySelectorAll('.next-btn').forEach((btn) => btn.addEventListener('click', async () => {
-      const pick = list[Number(btn.dataset.i)];
+      const choice = list[Number(btn.dataset.i)];
       box.querySelectorAll('.next-btn').forEach((b) => { b.disabled = true; });
       btn.classList.add('is-busy');
       const buildHost = document.createElement('div');
       box.append(buildHost);
-      const build = generationCard(buildHost, pick.title);
+      const build = generationCard(buildHost, choice.title);
       note.textContent = '';
       try {
-        const item = await generateQuiz(pick.prompt, (stage) => { build.stage(stage); });
+        const item = await generateQuiz(choice.prompt, (st) => { build.stage(st); });
         build.ready(item);
         window.location.href = `player.html?id=${encodeURIComponent(item.id)}&autostart=1`;
       } catch (error) {
@@ -220,18 +255,19 @@ export function createGame({ stage, hud, audio, quiz }) {
     s.phase = 'done';
     const total = questions.length;
     const pct = total ? Math.round((s.correct / total) * 100) : 0;
-    const msg = pct === 100 ? 'Flawless!' : pct >= 70 ? 'Great run!' : pct >= 40 ? 'Not bad, go again?' : 'Keep practising!';
+    const msg = pct === 100 ? 'Flawless run!' : pct >= 70 ? 'Great run!' : pct >= 40 ? 'Solid effort' : 'Keep practising';
+    const badgeIcon = pct >= 70 ? 'trophy' : pct >= 40 ? 'award' : 'flame';
     render(`
       <section class="screen center animate-slideUp">
-        <div class="hero-emoji">${pct >= 70 ? '🏆' : pct >= 40 ? '👏' : '💪'}</div>
+        <div class="hero-badge" aria-hidden="true">${icon(badgeIcon)}</div>
         <h1 class="screen-title">${msg}</h1>
         <div class="result-grid">
-          <div class="result"><small>SCORE</small><b>${s.score.toLocaleString()}</b></div>
-          <div class="result"><small>CORRECT</small><b>${s.correct}/${total}</b></div>
-          <div class="result"><small>ACCURACY</small><b>${pct}%</b></div>
+          <div class="result"><small>Score</small><b>${s.score.toLocaleString()}</b></div>
+          <div class="result"><small>Correct</small><b>${s.correct}/${total}</b></div>
+          <div class="result"><small>Accuracy</small><b>${pct}%</b></div>
         </div>
         <div class="screen-actions">
-          <button id="again" class="btn btn-lime btn-big">${icon('rotate-ccw')}<span>Play again</span></button>
+          <button id="again" class="btn btn-lime btn-big" type="button">${icon('rotate-ccw')}<span>Play again</span></button>
           <button id="extend-run" class="btn btn-sm" type="button">${icon('layers')}<span>Extend +5</span></button>
           <a class="btn btn-sm" href="index.html">${icon('home')}<span>Home</span></a>
         </div>
@@ -252,7 +288,7 @@ export function createGame({ stage, hud, audio, quiz }) {
       try {
         const fresh = await extendQuizAI(quiz, { count: 5, style: 'deeper' });
         const id = `practice-${Date.now()}`;
-        const content = { ...quiz, id, title: `${quiz.title} · Next level`, questions: fresh, suggestions: [] };
+        const content = { ...quiz, id, title: `${quiz.title} — Next level`, questions: fresh, suggestions: [] };
         cacheQuiz(id, content);
         build.ready({ id, content, isTemp: true });
         window.location.href = `player.html?id=${encodeURIComponent(id)}&autostart=1`;

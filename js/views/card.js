@@ -1,4 +1,4 @@
-import { esc, icon, el } from '../lib/dom.js';
+import { esc, icon, el, topicIconName, difficultyIconName } from '../lib/dom.js';
 import { describeQuiz, playUrl } from '../lib/quizzes.js';
 import { openPreview } from './preview.js';
 import { openBuilder } from './builder.js';
@@ -9,29 +9,27 @@ export function quizCard(item) {
   const quiz = item.content || {};
   const info = describeQuiz(quiz);
   const canEdit = Boolean(item.isAI || item.isCustomLocal);
+  const diffKey = String(info.difficulty).toLowerCase();
   const node = el(`
     <article class="quiz-card">
       <div class="quiz-card-top">
-        <div class="quiz-emoji" aria-hidden="true">${esc(info.emoji)}</div>
-        <div style="min-width:0">
+        <div class="quiz-emoji" aria-hidden="true">${icon(topicIconName(info.topic, info.title))}</div>
+        <div class="quiz-card-heading">
           <h3 class="quiz-title">${esc(info.title)}</h3>
           <div class="quiz-topic">${esc(info.topic)}</div>
         </div>
       </div>
       <div class="quiz-meta">
         <span class="chip">${esc(info.grade)}</span>
-        <span class="chip diff diff-${esc(String(info.difficulty).toLowerCase())}">${esc(info.difficulty)}</span>
-        <span class="chip chip-lime">${info.count} ${info.count === 1 ? "question" : "questions"}</span>
-        ${item.isCustomLocal ? '<span class="chip badge-local">On this device</span>' : ''}
-        
-        
+        <span class="chip diff diff-${esc(diffKey)}">${icon(difficultyIconName(info.difficulty))}<span>${esc(info.difficulty)}</span></span>
+        <span class="chip chip-lime">${info.count} ${info.count === 1 ? 'question' : 'questions'}</span>
+        ${item.isCustomLocal ? `<span class="chip badge-local">${icon('hard-drive')}<span>On this device</span></span>` : ''}
       </div>
       <div class="quiz-actions">
         <a class="btn btn-lime btn-play" href="${esc(playUrl(item))}">${icon('play')}<span>Play</span></a>
         <button type="button" class="btn btn-sm btn-icon" data-act="live" title="Host a live room" aria-label="Host live quiz">${icon('radio')}</button>
-        <button type="button" class="btn btn-sm btn-icon" data-act="preview" title="Preview questions" aria-label="Preview">${icon('eye')}</button>
+        <button type="button" class="btn btn-sm btn-icon" data-act="preview" title="Preview questions" aria-label="Preview questions">${icon('eye')}</button>
         <button type="button" class="btn btn-sm btn-icon" data-act="ai" title="Extend or edit with AI" aria-label="Extend or edit with AI">${icon('sparkles')}</button>
-        
       </div>
     </article>`);
 
