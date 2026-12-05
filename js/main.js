@@ -1,12 +1,11 @@
 // Home page controller: search, AI generation, library shelf, entry buttons.
-import { $, esc, icon, refreshIcons, toast } from './lib/dom.js';
-import { loadLibrary, searchQuizzes } from './lib/quizzes.js';
+import { $, esc, icon, refreshIcons } from './lib/dom.js';
+import { loadLibrary, searchQuizzes, describeQuiz } from './lib/quizzes.js';
 import { generateQuiz } from './lib/generate.js';
 import { quizCard } from './views/card.js';
 import { generationCard } from './views/generation.js';
 import { openBuilder } from './views/builder.js';
 import { recordInterest, recommend, topicsOf, normDifficulty } from './lib/discover.js';
-import { describeQuiz } from './lib/quizzes.js';
 
 const PLACEHOLDERS = [
   'Physics', 'Ancient Rome', '10 questions about Space', 'Grade 10 biology',
@@ -35,7 +34,15 @@ function showStatus(html) {
 }
 
 function loadingPanel(text) {
-  return `<div class="status-panel" aria-live="polite"><span class="spin-loader" style="width:28px;height:28px;border-width:3px"></span><strong>${esc(text)}</strong><span>This can take up to a minute for a fresh quiz.</span></div>`;
+  return `<div class="status-panel" aria-live="polite"><span class="spin-loader" style="width:28px;height:28px;border-width:3px" aria-hidden="true"></span><strong>${esc(text)}</strong><span>This can take up to a minute for a fresh quiz.</span></div>`;
+}
+
+function errorPanel(title, detail) {
+  return `<div class="status-panel" role="alert"><span class="status-icon is-error" aria-hidden="true">${icon('alert-circle')}</span><strong>${esc(title)}</strong><span>${esc(detail)}</span></div>`;
+}
+
+function emptyPanel(title, detail) {
+  return `<div class="status-panel" style="grid-column:1/-1"><span class="status-icon" aria-hidden="true">${icon('search-x')}</span><strong>${esc(title)}</strong><span>${esc(detail)}</span></div>`;
 }
 
 function fillGrid(grid, items) {
@@ -59,8 +66,8 @@ function showResultsView(title) {
 
 function groundingNote(meta = {}) {
   const grounded = Boolean(meta.webGrounded);
-  const text = grounded ? `Web-grounded with ${Number(meta.sourceCount || 0)} live sources` : "Made by D'Ai from stable knowledge";
-  return `<span class="gen-note ${grounded ? 'grounded' : ''}">${icon(grounded ? 'globe' : 'sparkles')}${esc(text)}</span>`;
+  const text = grounded ? `Web-grounded with ${Number(meta.sourceCount || 0)} live sources` : 'Made by D’Ai from stable knowledge';
+  return `<span class="gen-note ${grounded ? 'grounded' : ''}">${icon(grounded ? 'globe' : 'sparkles')}<span>${esc(text)}</span></span>`;
 }
 
 async function handleSearch(event) {
@@ -76,7 +83,7 @@ async function handleSearch(event) {
 
   recordInterest(query, 1);
   const myRun = ++runId;
-  showResultsView(`Results for "${query}"`);
+  showResultsView(`Results for “${query}”`);
   ui.resultsGrid.replaceChildren();
   showStatus(loadingPanel('Searching the quiz bank…'));
 
@@ -84,7 +91,7 @@ async function handleSearch(event) {
     const found = await searchQuizzes(query);
     if (myRun !== runId) return;
     if (found.length) {
-      showStatus(`<div class="results-bar"><span class="gen-note">${icon('search')}${found.length} ${found.length === 1 ? 'match' : 'matches'}, best first</span><button type="button" id="gen-anyway" class="btn btn-sm btn-purple">${icon('sparkles')}<span>Generate a new one instead</span></button></div>`);
+      showStatus(`<div class="results-bar"><span class="gen-note">${icon('search')}<span>${found.length} ${found.length === 1 ? 'match' : 'matches'}, best first</span></span><button type="button" id="gen-anyway" class="btn btn-sm btn-secondary">${icon('sparkles')}<span>Generate a new one instead</span></button></div>`);
       document.getElementById('gen-anyway').addEventListener('click', () => generateFor(query, myRun));
       fillGrid(ui.resultsGrid, found);
       return;
@@ -93,13 +100,12 @@ async function handleSearch(event) {
   } catch (error) {
     if (myRun !== runId) return;
     console.error('[search]', error);
-    showStatus(`<div class="status-panel"><span class="status-emoji">😵</span><strong>That did not work</strong><span>${esc(error.message)}</span></div>`);
+    showStatus(errorPanel('Search failed', error.message || 'Check your connection and try again.'));
   }
 }
 
 async function generateFor(query, myRun) {
   try {
-
     showStatus('');
     ui.resultsGrid.replaceChildren();
     const build = generationCard(ui.resultsGrid, query);
@@ -108,7 +114,7 @@ async function generateFor(query, myRun) {
     });
     if (myRun !== runId) return;
     const saveNote = { saved: 'Saved to the quiz library', duplicate: 'Already in the library, showing the existing quiz', failed: 'Could not save to the library, it only lives in this tab' }[item.saveState] || '';
-    const saveChip = saveNote ? `<span class="gen-note ${item.saveState === 'failed' ? '' : 'grounded'}">${icon(item.saveState === 'failed' ? 'alert-triangle' : 'check')}${esc(saveNote)}</span>` : '';
+    const saveChip = saveNote ? `<span class="gen-note ${item.saveState === 'failed' ? '' : 'grounded'}">${icon(item.saveState === 'failed' ? 'alert-triangle' : 'check')}<span>${esc(saveNote)}</span></span>` : '';
     showStatus(`<div class="results-bar"><span class="gen-row">${groundingNote(item.generationMeta)}${saveChip}</span></div>`);
     if (item.saveState && item.saveState !== 'failed') document.dispatchEvent(new CustomEvent('dquest:library-changed'));
     build.ready(item);
@@ -116,7 +122,7 @@ async function generateFor(query, myRun) {
     if (myRun !== runId) return;
     console.error('[search]', error);
     ui.resultsGrid.replaceChildren();
-    showStatus(`<div class="status-panel"><span class="status-emoji">😵</span><strong>That did not work</strong><span>${esc(error.message)}</span></div>`);
+    showStatus(errorPanel('Could not generate quiz', error.message || 'Try a different topic or try again.'));
   }
 }
 
@@ -137,7 +143,7 @@ function renderHub() {
   const nodes = [
     picks.length ? shelf('Picked for you', 'Based on what you searched, previewed and played.', picks)
       : shelf('Start here', 'A few good ones. Play some and this shelf learns your taste.', first),
-    fresh.length ? shelf('Fresh from the community', 'Newest quizzes saved by D\'Ai and other players.', fresh) : null
+    fresh.length ? shelf('Fresh from the community', 'Newest quizzes saved by D’Ai and other players.', fresh) : null
   ].filter(Boolean);
   shelves.replaceChildren(...nodes);
   refreshIcons(shelves);
@@ -148,11 +154,16 @@ function renderHub() {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = `chip topic-chip${filters.topic === t ? ' is-on' : ''}`;
+    b.setAttribute('aria-pressed', String(filters.topic === t));
     b.textContent = t;
     b.addEventListener('click', () => { filters.topic = filters.topic === t ? '' : t; renderHub(); });
     return b;
   }));
-  document.querySelectorAll('#diff-filter .seg-btn').forEach((b) => b.classList.toggle('is-on', b.dataset.diff === filters.difficulty));
+  document.querySelectorAll('#diff-filter .seg-btn').forEach((b) => {
+    const on = b.dataset.diff === filters.difficulty;
+    b.classList.toggle('is-on', on);
+    b.setAttribute('aria-pressed', String(on));
+  });
 
   const shown = allItems.filter((i) => {
     const info = describeQuiz(i.content || {});
@@ -161,24 +172,27 @@ function renderHub() {
   const merged = allItems.reduce((n, i) => n + (i.mergedCount || 0), 0);
   $('#library-count').textContent = `${shown.length} ${shown.length === 1 ? 'quiz' : 'quizzes'}${merged ? `, ${merged} duplicate${merged === 1 ? '' : 's'} merged` : ''}`;
   if (!shown.length) {
-    ui.libraryGrid.innerHTML = '<div class="status-panel" style="grid-column:1/-1"><span class="status-emoji">🫥</span><strong>Nothing at this level yet</strong><span>Search a topic and D\'Ai will write one.</span></div>';
+    ui.libraryGrid.innerHTML = emptyPanel('Nothing at this level yet', 'Search a topic and D’Ai will write one.');
+    refreshIcons(ui.libraryGrid);
     return;
   }
   fillGrid(ui.libraryGrid, shown);
 }
 
 async function renderLibrary() {
-  if (!allItems.length) ui.libraryGrid.innerHTML = '<div class="status-panel" style="grid-column:1/-1"><span class="spin-loader" style="width:26px;height:26px;border-width:3px"></span><strong>Loading quizzes…</strong></div>';
+  if (!allItems.length) ui.libraryGrid.innerHTML = '<div class="status-panel" style="grid-column:1/-1"><span class="spin-loader" style="width:26px;height:26px;border-width:3px" aria-hidden="true"></span><strong>Loading quizzes…</strong></div>';
   try {
     allItems = await loadLibrary();
     if (!allItems.length) {
-      ui.libraryGrid.innerHTML = '<div class="status-panel" style="grid-column:1/-1"><span class="status-emoji">🫥</span><strong>No quizzes yet</strong><span>Search for any topic and D\'Ai will write one.</span></div>';
+      ui.libraryGrid.innerHTML = emptyPanel('No quizzes yet', 'Search for any topic and D’Ai will write one.');
+      refreshIcons(ui.libraryGrid);
       return;
     }
     renderHub();
   } catch (error) {
     console.error('[library]', error);
-    ui.libraryGrid.innerHTML = '<div class="status-panel" style="grid-column:1/-1"><strong>Could not load the library</strong><span>Check your connection and refresh.</span></div>';
+    ui.libraryGrid.innerHTML = errorPanel('Could not load the library', 'Check your connection and refresh.');
+    refreshIcons(ui.libraryGrid);
   }
 }
 
@@ -187,7 +201,7 @@ function startPlaceholderCycle() {
   setInterval(() => {
     if (document.activeElement === ui.input || ui.input.value) return;
     i = (i + 1) % PLACEHOLDERS.length;
-    ui.input.placeholder = `Try "${PLACEHOLDERS[i]}"`;
+    ui.input.placeholder = `Try “${PLACEHOLDERS[i]}”`;
   }, 2600);
 }
 

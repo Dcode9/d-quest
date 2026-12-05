@@ -9,7 +9,37 @@ export function esc(value) {
 }
 
 export function icon(name, cls = '') {
-  return `<i data-lucide="${name}" class="${cls}"></i>`;
+  return `<i data-lucide="${name}" class="${cls}" aria-hidden="true"></i>`;
+}
+
+// Maps quiz topics/titles to crisp Lucide icons (never emoji UI icons).
+const TOPIC_ICONS = [
+  [['space', 'planet', 'astro', 'rocket'], 'rocket'],
+  [['biology', 'nervous', 'cell', 'food', 'agriculture', 'plant'], 'dna'],
+  [['science', 'chemistry', 'lab'], 'flask-conical'],
+  [['physics', 'atom', 'quantum', 'energy'], 'atom'],
+  [['history', 'rome', 'ancient', 'independence', 'freedom'], 'landmark'],
+  [['geography', 'world', 'earth', 'map', 'capital'], 'globe'],
+  [['tech', 'computer', 'ai', 'python', 'code', 'programming'], 'cpu'],
+  [['math', 'algebra', 'geometry', 'calculus'], 'calculator'],
+  [['english', 'grammar', 'literature', 'book', 'writing', 'communication'], 'book-open'],
+  [['green', 'climate', 'environment', 'eco', 'sustain'], 'leaf'],
+  [['art', 'design', 'paint'], 'palette'],
+  [['music', 'piano', 'song'], 'music'],
+  [['sport', 'cricket', 'football'], 'trophy'],
+  [['skill', 'employability', 'career'], 'briefcase']
+];
+
+export function topicIconName(topic = '', title = '') {
+  const hay = `${topic} ${title}`.toLowerCase();
+  return TOPIC_ICONS.find(([keys]) => keys.some((k) => hay.includes(k)))?.[1] || 'target';
+}
+
+export function difficultyIconName(diff = '') {
+  const d = String(diff).toLowerCase();
+  if (d === 'easy') return 'signal-low';
+  if (d === 'hard') return 'signal-high';
+  return 'signal-medium';
 }
 
 export function refreshIcons(root) {
@@ -39,10 +69,12 @@ export function toast(message, kind = 'info') {
 
 // Opens a modal and returns { root, close }. Click on the backdrop or Escape closes it.
 export function openModal(innerHtml, { onClose } = {}) {
+  const prevFocus = document.activeElement;
   const root = el(`<div class="modal" role="dialog" aria-modal="true">${innerHtml}</div>`);
   const close = () => {
     document.removeEventListener('keydown', onKey);
     root.remove();
+    if (prevFocus && typeof prevFocus.focus === 'function') prevFocus.focus();
     if (onClose) onClose();
   };
   const onKey = (event) => { if (event.key === 'Escape') close(); };

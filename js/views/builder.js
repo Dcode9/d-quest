@@ -5,7 +5,7 @@ import { publishQuiz, extendQuizAI, editQuizAI } from '../lib/generate.js';
 const blankQuestion = () => ({ question: '', options: ['', '', '', ''], correctIndex: 0 });
 const blankQuiz = () => ({
   title: 'My Quiz',
-  metadata: { topic: 'Custom', difficulty: 'Medium', grade: 'All Grades', emoji: '✍️' },
+  metadata: { topic: 'Custom', difficulty: 'Medium', grade: 'All Grades', emoji: '' },
   questions: [blankQuestion()]
 });
 
@@ -15,13 +15,13 @@ function questionBlock(q, index) {
   const group = `correct-${++uid}`;
   const options = [0, 1, 2, 3].map((i) => `
     <label class="builder-opt">
-      <input type="radio" name="${group}" value="${i}" ${Number(q.correctIndex) === i ? 'checked' : ''} aria-label="Mark option ${i + 1} correct">
+      <input type="radio" name="${group}" value="${i}" ${Number(q.correctIndex) === i ? 'checked' : ''} aria-label="Mark option ${String.fromCharCode(65 + i)} correct">
       <input class="input builder-option" value="${esc(q.options?.[i] || '')}" placeholder="Option ${String.fromCharCode(65 + i)}">
     </label>`).join('');
   return el(`
     <div class="builder-q">
-      <div class="builder-q-head"><b>QUESTION ${index}</b>
-        <button type="button" class="btn btn-sm btn-icon" data-remove aria-label="Remove question">${icon('trash-2')}</button>
+      <div class="builder-q-head"><b>Question ${index}</b>
+        <button type="button" class="btn btn-sm btn-icon" data-remove aria-label="Remove question ${index}">${icon('trash-2')}</button>
       </div>
       <input class="input builder-question" value="${esc(q.question || '')}" placeholder="Question text">
       ${options}
@@ -37,8 +37,8 @@ export function openBuilder(quiz = null, opts = {}) {
   const { root, close } = openModal(`
     <div class="modal-panel">
       <div class="modal-head">
-        <div><h2>${heading}</h2><p>Build it by hand or fix an AI draft. Keep it on this device or publish it.</p></div>
-        <button type="button" class="btn btn-sm btn-icon" data-close aria-label="Close">${icon('x')}</button>
+        <div><h2>${heading}</h2><p>Build it by hand or refine an AI draft. Keep it on this device or publish it.</p></div>
+        <button type="button" class="btn btn-sm btn-icon" data-close aria-label="Close builder">${icon('x')}</button>
       </div>
       <div class="modal-body">
         <div class="builder-grid">
@@ -48,24 +48,24 @@ export function openBuilder(quiz = null, opts = {}) {
           <label class="field"><span>Difficulty</span>
             <select id="b-diff" class="select">${['Easy', 'Medium', 'Hard'].map((d) => `<option ${String(meta.difficulty || 'Medium') === d ? 'selected' : ''}>${d}</option>`).join('')}</select>
           </label>
-          <label class="field"><span>Emoji</span><input id="b-emoji" class="input" value="${esc(meta.emoji || '✍️')}" maxlength="4"></label>
+          <label class="field"><span>Tag mark (optional)</span><input id="b-emoji" class="input" value="${esc(meta.emoji || '')}" maxlength="4" placeholder="Auto"></label>
         </div>
         <section class="ai-panel" id="ai-panel" aria-label="AI helper">
           <div class="ai-head"><b>${icon('sparkles')}<span>AI helper</span></b><button type="button" id="ai-undo" class="btn btn-sm" hidden>Undo AI change</button></div>
           <div class="ai-row">
             <input id="ai-instr" class="input" maxlength="800" placeholder="What should AI change? e.g. make it harder">
-            <button type="button" id="ai-edit" class="btn btn-purple">${icon('wand-2')}<span>Edit with AI</span></button>
+            <button type="button" id="ai-edit" class="btn btn-secondary">${icon('wand-2')}<span>Edit with AI</span></button>
           </div>
           <div class="ai-row">
             <label class="ai-count"><span>Questions</span><select id="ai-count" class="select">${[3, 5, 10, 15, 20].map((n) => `<option ${n === 5 ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
             <button type="button" id="ai-more" class="btn">${icon('plus')}<span>Add more questions</span></button>
             <button type="button" id="ai-extend" class="btn">${icon('layers')}<span>Extend quiz</span></button>
           </div>
-          <p class="ai-hint">Add more keeps the same level. Extend goes deeper and a bit harder. The text box above can steer both. You review everything before saving.</p>
+          <p class="ai-hint">Add more keeps the same level. Extend goes deeper and harder. The text box above can steer both. You review everything before saving.</p>
         </section>
         <div id="b-status" class="builder-status" role="status"></div>
         <div id="b-questions"></div>
-        <button type="button" id="b-add" class="btn btn-purple btn-block">${icon('plus')}<span>Add question</span></button>
+        <button type="button" id="b-add" class="btn btn-secondary btn-block">${icon('plus')}<span>Add question</span></button>
       </div>
       <div class="modal-foot">
         <button type="button" id="b-local" class="btn">Keep on this device</button>
@@ -81,7 +81,7 @@ export function openBuilder(quiz = null, opts = {}) {
     node.textContent = text;
   };
   const renumber = () => list.querySelectorAll('.builder-q').forEach((block, i) => {
-    block.querySelector('.builder-q-head b').textContent = `QUESTION ${i + 1}`;
+    block.querySelector('.builder-q-head b').textContent = `Question ${i + 1}`;
   });
   const add = (q = blankQuestion()) => {
     const block = questionBlock(q, list.children.length + 1);
@@ -99,7 +99,7 @@ export function openBuilder(quiz = null, opts = {}) {
       topic: root.querySelector('#b-topic').value.trim() || 'Custom',
       grade: root.querySelector('#b-grade').value.trim() || 'All Grades',
       difficulty: root.querySelector('#b-diff').value,
-      emoji: root.querySelector('#b-emoji').value.trim() || '✍️'
+      emoji: root.querySelector('#b-emoji').value.trim() || ''
     },
     questions: Array.from(list.querySelectorAll('.builder-q')).map((block) => ({
       question: block.querySelector('.builder-question').value.trim(),
@@ -109,8 +109,8 @@ export function openBuilder(quiz = null, opts = {}) {
   });
 
   const validate = (data) => {
-    if (!data.title) return 'Please add a quiz title.';
-    if (!data.questions.length) return 'Please add at least one complete question.';
+    if (!data.title) return 'Add a quiz title to continue.';
+    if (!data.questions.length) return 'Add at least one complete question.';
     if (data.questions.some((q) => q.options.length < 4 || q.options.some((o) => !o))) return 'Each question needs four answer options.';
     return null;
   };
@@ -134,7 +134,7 @@ export function openBuilder(quiz = null, opts = {}) {
     root.querySelector('#b-topic').value = data.metadata?.topic || 'Custom';
     root.querySelector('#b-grade').value = String(data.metadata?.grade || 'All Grades');
     root.querySelector('#b-diff').value = ['Easy', 'Medium', 'Hard'].includes(data.metadata?.difficulty) ? data.metadata.difficulty : 'Medium';
-    root.querySelector('#b-emoji').value = data.metadata?.emoji || '✍️';
+    root.querySelector('#b-emoji').value = data.metadata?.emoji || '';
     list.replaceChildren();
     (data.questions?.length ? data.questions : [blankQuestion()]).forEach((q) => add(q));
   };
